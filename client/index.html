@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta name="theme-color" content="#d0ecf4">
+  <meta name="description" content="Local AI voice companion">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mika</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/bundle.min.js"></script>
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+    "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.2/lib/three-vrm.module.min.js",
+    "@pixiv/three-vrm-animation": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3.4.2/lib/three-vrm-animation.module.min.js"
+  }}
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Avatar"></canvas>
+  <div id="anchor"><div id="words" aria-live="polite"></div></div>
+  <nav id="who"><button id="who-now" type="button"></button><div id="who-list" hidden></div></nav>
+  <p id="notice" class="box" role="status" hidden></p>
+
+  <aside id="panel" class="box" hidden>
+    <span id="connection" class="connection"><i></i>Offline</span>
+    <label>Volume suara <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+    <label>Mode bicara <select id="mode">
+      <option value="free">Free hands</option>
+      <option value="ptt">Push to talk (tahan Enter)</option>
+    </select></label>
+    <label class="row"><input id="translate" type="checkbox" checked> Terjemahkan subtitle Jepang</label>
+    <label class="row"><input id="anim" type="checkbox" checked> Animasi gestur</label>
+    <button id="camera-reset" class="btn" type="button">Reset kamera</button>
+    <small>Geser kiri: putar · klik kanan: pindah · scroll: zoom</small>
+  </aside>
+
+  <div id="logs">
+    <div id="subtitle" class="box" hidden><b id="speaker">Kamu</b><span id="line"></span></div>
+    <p id="status" class="box" aria-live="polite"></p>
+  </div>
+  <div id="controls">
+    <button id="call" class="btn big" type="button">☎ Call Mika</button>
+    <button id="hangup" class="btn big danger" type="button" hidden>Disconnect</button>
+  </div>
+  <button id="toggle" class="btn" type="button" aria-controls="panel" aria-expanded="false">⚙ Menu</button>
+  <script>
+    // Show a useful message instead of a blank page if JavaScript fails.
+    addEventListener("error", (e) => {
+      const box = document.getElementById("notice");
+      box.textContent = `Error: ${e.message || "A required file could not be loaded."}`;
+      box.hidden = false;
+    }, true);
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

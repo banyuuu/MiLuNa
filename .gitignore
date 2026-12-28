@@ -1,0 +1,16 @@
+# Environment
+.env
+.venv/
+__pycache__/
+*.pyc
+
+# Data & Memory
+data/
+
+# Character Personas
+**/persona.txt
+
+# Models & Animations
+*.vrm
+*.vrma
+*.zip

@@ -1,0 +1,18 @@
+# llm: gemini | groq
+# tts: default (gemini: suara Gemini, groq: edge) | fish
+# icon: sparkle | moon | crown | gem
+# background: warna, atau path gambar (characters/<nama>/bg.jpg)
+llm: groq
+tts: fish
+gemini: {model: gemini-3.1-flash-live-preview, voice: Aoede}
+groq: {model: openai/gpt-oss-120b, stt: whisper-large-v3-turbo}
+edge: {voice: id-ID-GadisNeural}
+fish: {model: s3-pro-free, voice_id: ''}
+memory: {max_turns: 30}
+subtitle: id
+background: '#ffffff'
+grid: true
+name: Lumi
+tagline: your gentle and caring friend from the moon
+icon: moon
+colors: ['#2b3a8f', '#9b7be0']
