@@ -1,8 +1,9 @@
-import asyncio, os
+import asyncio
 from aiohttp import WSMsgType
 from google import genai
 from google.genai import types
-from .config import CFG, key, system_prompt, remember, gestures, moved, movement
+from .config import CFG, key, system_prompt, gestures, moved, movement
+from . import memory
 from .tts import speak
 from .subtitle import subtitle, needs_translation
 
@@ -13,6 +14,7 @@ async def run(ws):
     tool["function_declarations"].append({"name": "cek_gerakan", "description": "Panggil kalau user menyinggung gerakan tubuhmu."})
     if not gestures():  # belum punya animasi: enum kosong ditolak Gemini
         tool["function_declarations"].pop(0)
+    tool["function_declarations"].extend(memory.TOOLS)
     cfg = types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO], system_instruction=system_prompt(), tools=[tool],
         speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
@@ -51,10 +53,12 @@ async def run(ws):
                 async for r in s.receive():
                     if r.tool_call:
                         for f in r.tool_call.function_calls or []:
+                            args = f.args or {}
                             if f.name == "gesture":
-                                await ws.send_json({"gesture": (f.args or {}).get("name")})
+                                await ws.send_json({"gesture": args.get("name")})
                             await s.send_tool_response(function_responses=types.FunctionResponse(
-                                id=f.id, name=f.name, response={"ok": True} if f.name == "gesture" else {"info": movement()}))
+                                id=f.id, name=f.name, response={"ok": True} if f.name == "gesture"
+                                else memory.run_tool(f.name, args) if f.name in memory.NAMES else {"info": movement()}))
                     c = r.server_content
                     if not c:
                         continue
@@ -82,7 +86,7 @@ async def run(ws):
                             job = asyncio.create_task(translated(bot))  # jangan menahan audio
                             jobs.add(job)
                             job.add_done_callback(jobs.discard)
-                        remember(user, bot)
+                        memory.remember(user, bot)
                         user = bot = ""
 
         tasks = [asyncio.create_task(f()) for f in (mic, reply, voice)]

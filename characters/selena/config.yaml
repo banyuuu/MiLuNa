@@ -2,17 +2,17 @@
 # tts: default (gemini: suara Gemini, groq: edge) | fish
 # icon: sparkle | moon | crown | gem
 # background: warna, atau path gambar (characters/<nama>/bg.jpg)
-llm: groq
-tts: fish
-gemini: {model: gemini-3.1-flash-live-preview, voice: Kore}
+llm: gemini
+tts: default
+gemini: {model: gemini-4-live, voice: Cleo}
 groq: {model: openai/gpt-oss-120b, stt: whisper-large-v3-turbo}
 edge: {voice: id-ID-GadisNeural}
-fish: {model: s3-pro-free, voice_id: ''}
+fish: {model: s3-pro-free, voice_id: '84aadb575ed74e9aa44ba7ab8619d1a1'}
 memory: {max_turns: 30}
 subtitle: id
-background: '#ffffff'
+background: '#2b7d2f'
 grid: true
 name: Selena
-tagline: your elegant noble lady
+tagline: your elegant noble elf lady
 icon: crown
 colors: ['#0b6b50', '#4fc79b']

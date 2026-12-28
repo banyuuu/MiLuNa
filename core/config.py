@@ -1,4 +1,4 @@
-import json, os, pathlib, time, yaml
+import os, pathlib, time, yaml
 from contextvars import ContextVar
 from dotenv import load_dotenv
 
@@ -18,8 +18,7 @@ def use(cid):
     if cid not in characters():
         cid = characters()[0]
     own = yaml.safe_load((ROOT / "characters" / cid / "config.yaml").read_text())
-    auto = {"character": f"characters/{cid}/persona.txt", "vrm_model": f"characters/{cid}/avatar.vrm",
-            "memory": {"file": f"data/{cid}.json"}}
+    auto = {"character": f"characters/{cid}/persona.txt", "vrm_model": f"characters/{cid}/avatar.vrm"}
     CUR.set({**_merge(auto, own), **OVERRIDE, "id": cid})
 
 class _Cfg:
@@ -32,18 +31,6 @@ CFG = _Cfg()
 def key(name):
     # mis. LUMI_GEMINI_API_KEY, kalau tidak ada pakai GEMINI_API_KEY
     return os.environ.get(f"{CFG['id'].upper()}_{name}") or os.environ[name]
-
-def history():
-    f = ROOT / CFG["memory"]["file"]
-    return json.loads(f.read_text()) if f.exists() else []
-
-def remember(user, bot):
-    if not (user or bot):
-        return
-    f = ROOT / CFG["memory"]["file"]
-    h = history() + [{"user": user, "bot": bot}]
-    f.parent.mkdir(exist_ok=True)
-    f.write_text(json.dumps(h[-CFG["memory"]["max_turns"]:], ensure_ascii=False, indent=1))
 
 LAST = {}
 
@@ -61,8 +48,8 @@ BODY = ("\nKamu punya tubuh avatar 3D yang kadang bergerak sendiri saat diam (mi
         "Jepang ditulis dengan kana/kanji.")
 
 def system_prompt():
-    past = "\n".join(f"User: {t['user']}\nKamu: {t['bot']}" for t in history())
-    return (ROOT / CFG["character"]).read_text() + f"\nNamamu {CFG['name']}." + BODY + ("\nObrolan sebelumnya:\n" + past if past else "")
+    from .memory import prompt  # impor di sini supaya tidak melingkar
+    return (ROOT / CFG["character"]).read_text() + f"\nNamamu {CFG['name']}." + BODY + prompt()
 
 def animations():
     base = ROOT / "characters" / CFG["id"] / "animations"

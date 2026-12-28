@@ -2,15 +2,15 @@
 # tts: default (gemini: suara Gemini, groq: edge) | fish
 # icon: sparkle | moon | crown | gem
 # background: warna, atau path gambar (characters/<nama>/bg.jpg)
-llm: groq
-tts: fish
-gemini: {model: gemini-3.1-flash-live-preview, voice: Leda}
+llm: gemini
+tts: default
+gemini: {model: gemini-4-live, voice: Leda}
 groq: {model: openai/gpt-oss-120b, stt: whisper-large-v3-turbo}
 edge: {voice: id-ID-GadisNeural}
-fish: {model: s3-pro-free, voice_id: 4e9af1ba66894086b0d7d547d18ef794}
+fish: {model: s3-pro-free, voice_id: '4f553d53658c4908b5f244345486d80d'}
 memory: {max_turns: 30}
 subtitle: id
-background: '#ffffff'
+background: '#65bda8'
 grid: true
 name: Mika
 tagline: your cheeky cat-like friend
