@@ -1,18 +1,18 @@
 # llm: gemini | groq
-# tts: default (gemini: suara Gemini, groq: edge) | fish
+# tts: default (suara Gemini, hanya untuk llm gemini) | fish | cartesia
 # icon: sparkle | moon | crown | gem
 # background: warna, atau path gambar (characters/<nama>/bg.jpg)
 llm: gemini
 tts: default
 gemini: {model: gemini-4-live, voice: Tari}
 groq: {model: openai/gpt-oss-120b, stt: whisper-large-v3-turbo}
-edge: {voice: id-ID-GadisNeural}
 fish: {model: s3-pro-free, voice_id: '98655a12fa944e26b274c535e5e03842'}
 memory: {max_turns: 30}
 subtitle: id
-background: '#7c50b4'
+background: '#ffffff'
 grid: true
 name: Lumi
 tagline: your gentle and caring librarian friend from the moon
 icon: moon
 colors: ['#2b3a8f', '#9b7be0']
+cartesia: {model: sonic-3.6, voice_id: "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4"}

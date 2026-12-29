@@ -1,80 +1,22 @@
-// Teks MIKA melayang: kata muncul satu per satu, menumpuk per kalimat.
+// Subtitle maksimal 2 baris; teks lama rontok per kata saat teks baru datang.
 const box = document.getElementById("words");
-let timers = [];
-let fadeTimer = 0;
-let currentLine = null;
-const MAX_LINES = 3;
-const MAX_SPANS_PER_LINE = 40;
+let line = null;
 
-export function clearWords() {
-  timers.forEach(clearTimeout);
-  clearTimeout(fadeTimer);
-  timers = [];
-  box.classList.remove("fade");
-  box.replaceChildren();
-  currentLine = null;
+function retire(p) {
+  if (!p) return;
+  p.classList.add("out");
+  [...p.children].forEach((s, i) => { s.style.animationDelay = `${i * 45}ms`; });
+  setTimeout(() => p.remove(), 500 + p.children.length * 45);
 }
+export function endLine() { retire(line); line = null; }
+export function clearWords() { box.replaceChildren(); line = null; }
 
-/** Dipanggil client saat respons baru dari MIKA dimulai → kata berikutnya masuk <p> baru. */
-export function endLine() {
-  currentLine = null;
-}
-
-export function showWords(text, duration) {
-  clearWords();
-  const list = text.split(/\s+/).filter(Boolean);
-  const line = document.createElement("p");
-  box.append(line);
-  currentLine = line;
-  const step = ((duration || list.length * 0.3) * 850) / Math.max(list.length, 1);
-  list.forEach((word, i) => {
-    const span = document.createElement("span");
-    span.textContent = word;
-    span.style.setProperty("--tilt", `${(Math.random() - 0.5) * 6}deg`);
-    span.style.animationDelay = `${i * step}ms, ${i * 120}ms`;
-    line.append(span);
-  });
-  holdWords(duration || list.length * 0.4);
-}
-
-/** Teks tetap tampil selama suara diputar, lalu minimal 12 detik lagi. */
-export function holdWords(duration) {
-  clearTimeout(fadeTimer);
-  box.classList.remove("fade");
-  const count = box.querySelectorAll("span").length;
-  fadeTimer = setTimeout(() => {
-    box.classList.add("fade");
-    timers.push(setTimeout(clearWords, 1500));
-  }, (duration + Math.max(12, count * 0.7)) * 1000);
-}
-
-// Satu kata muncul tiap dipanggil, seirama dengan suara.
-// Kata dari respons yang sama masuk ke <p> yang sama.
-// Respons baru = <p> baru; baris lama digeser keluar kalau > MAX_LINES.
 export function addWord(word) {
-  clearTimeout(fadeTimer);
-  box.classList.remove("fade");
-
-  if (!currentLine || !box.contains(currentLine)) {
-    currentLine = document.createElement("p");
-    box.appendChild(currentLine);
-    // Geser keluar baris lama kalau sudah lebih dari MAX_LINES
-    const visible = [...box.children].filter(c => !c.classList.contains("leaving"));
-    while (visible.length > MAX_LINES) {
-      const old = visible.shift();
-      old.classList.add("leaving");
-      setTimeout(() => old.remove(), 600);
-    }
-  }
-
+  line ||= box.appendChild(document.createElement("p"));
   const span = document.createElement("span");
   span.textContent = word;
   span.style.setProperty("--tilt", `${(Math.random() - 0.5) * 6}deg`);
-  currentLine.append(span);
-
-  // Batasi panjang satu baris supaya tidak overflow tinggi
-  const spans = currentLine.querySelectorAll("span");
-  if (spans.length > MAX_SPANS_PER_LINE) spans[0].remove();
-
-  box.scrollTop = box.scrollHeight;
+  line.append(span, " ");
+  const rows = new Set([...line.children].map(s => s.offsetTop));
+  if (rows.size > 2) { span.remove(); endLine(); addWord(word); }
 }

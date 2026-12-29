@@ -1,18 +1,18 @@
 # llm: gemini | groq
-# tts: default (gemini: suara Gemini, groq: edge) | fish
+# tts: default (suara Gemini, hanya untuk llm gemini) | fish | cartesia
 # icon: sparkle | moon | crown | gem
 # background: warna, atau path gambar (characters/<nama>/bg.jpg)
 llm: gemini
 tts: default
 gemini: {model: gemini-4-live, voice: Leda}
 groq: {model: openai/gpt-oss-120b, stt: whisper-large-v3-turbo}
-edge: {voice: id-ID-GadisNeural}
 fish: {model: s3-pro-free, voice_id: '4f553d53658c4908b5f244345486d80d'}
 memory: {max_turns: 30}
 subtitle: id
-background: '#65bda8'
+background: '#ffffff'
 grid: true
 name: Mika
 tagline: your cheeky cat-like friend
 icon: sparkle
 colors: ['#3d7bff', '#8fc4ff']
+cartesia: {model: sonic-3.6, voice_id: '498e7f37-7fa3-4e2c-b8e2-8b6e9276f956'}

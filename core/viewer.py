@@ -1,7 +1,6 @@
 from aiohttp import web
 from .config import CFG, ROOT, LAST, animations, characters, use
-from .tts import audio_format
-from . import llm_gemini, llm_groq
+from . import llm_gemini, llm_groq, memory
 
 async def ws_handler(req):
     if req.headers.get("Origin") not in ("http://localhost:8000", "http://127.0.0.1:8000"):
@@ -11,7 +10,7 @@ async def ws_handler(req):
     ws = web.WebSocketResponse(max_msg_size=8_000_000)
     await ws.prepare(req)
     try:
-        await (llm_groq if CFG["llm"] == "groq" else llm_gemini).run(ws)
+        await (llm_gemini if CFG["llm"] == "gemini" else llm_groq).run(ws)
     except Exception as e:
         print("Error:", e)
         if not ws.closed:
@@ -34,8 +33,12 @@ async def info(req):
     bg = CFG["background"]
     if (ROOT / bg).is_file():
         bg = f'url(bg/{CFG["id"]}) center / cover'
-    return web.json_response({**card(), "llm": CFG["llm"], "format": audio_format(), "background": bg,
+    return web.json_response({**card(), "llm": CFG["llm"], "background": bg,
                               "grid": CFG["grid"], "vrm_path": CFG["vrm_model"], "animations": animations()})
+
+async def log(req):
+    use(req.query.get("char"))
+    return web.json_response(memory.history())
 
 async def asset(req):
     use(req.match_info["cid"])
@@ -57,7 +60,7 @@ async def fresh(_, res):
 def start():
     app = web.Application()
     app.on_response_prepare.append(fresh)
-    app.add_routes([web.get("/", index), web.get("/ws", ws_handler), web.get("/api/info", info),
+    app.add_routes([web.get("/", index), web.get("/ws", ws_handler), web.get("/api/info", info), web.get("/api/log", log),
                     web.get("/api/characters", listing), web.get("/vrm/{cid}", asset),
                     web.get("/bg/{cid}", asset), web.get("/anim/{cid}/{kind}/{file}", anim), web.static("/", ROOT / "client")])
     web.run_app(app, host="127.0.0.1", port=8000)

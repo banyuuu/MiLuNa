@@ -1,6 +1,5 @@
 google-genai
 groq
-edge-tts
 aiohttp
 pyyaml
 python-dotenv

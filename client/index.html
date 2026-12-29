@@ -5,7 +5,7 @@
   <meta name="description" content="Local AI voice companion">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mika</title>
+  <title>MiLuNa</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
@@ -34,17 +34,21 @@
     </select></label>
     <label class="row"><input id="translate" type="checkbox" checked> Terjemahkan subtitle Jepang</label>
     <label class="row"><input id="anim" type="checkbox" checked> Animasi gestur</label>
+    <button id="chatmode" class="btn" type="button">Mode chat</button>
+    <button id="showlog" class="btn" type="button">Log obrolan</button>
     <button id="camera-reset" class="btn" type="button">Reset kamera</button>
     <small>Geser kiri: putar · klik kanan: pindah · scroll: zoom</small>
   </aside>
 
+  <aside id="logpanel" class="box" hidden></aside>
   <div id="logs">
     <div id="subtitle" class="box" hidden><b id="speaker">Kamu</b><span id="line"></span></div>
     <p id="status" class="box" aria-live="polite"></p>
   </div>
   <div id="controls">
-    <button id="call" class="btn big" type="button">☎ Call Mika</button>
-    <button id="hangup" class="btn big danger" type="button" hidden>Disconnect</button>
+    <button id="call" class="btn big" type="button"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 013 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></button>
+    <button id="hangup" class="btn big danger" type="button" hidden><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 013 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></button>
+    <form id="composer"><input id="message" autocomplete="off" placeholder="Ketik pesan..."><button>➤</button></form>
   </div>
   <button id="toggle" class="btn" type="button" aria-controls="panel" aria-expanded="false">⚙ Menu</button>
   <script>

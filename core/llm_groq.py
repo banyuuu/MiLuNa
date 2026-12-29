@@ -1,29 +1,33 @@
-import asyncio, io, json, re, wave
+import asyncio, io, json, re, time, wave
 from typing import Any
 from aiohttp import WSMsgType
 from groq import AsyncGroq
 from .config import CFG, key, system_prompt, gestures, moved, movement
 from . import memory
-from .tts import speak
+from .tts import send_speech
 from .subtitle import subtitle
 
 async def run(ws):
     client = AsyncGroq(api_key=key("GROQ_API_KEY"))
     job = None
 
-    async def answer(pcm):
+    async def answer(pcm, typed=""):
         try:
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
-            stt = await client.audio.transcriptions.create(
-                file=("a.wav", buf.getvalue()), model=CFG["groq"]["stt"], language="id")
-            if not stt.text.strip():
+            start = time.time()
+            said = typed
+            if not said:
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
+                stt = await client.audio.transcriptions.create(
+                    file=("a.wav", buf.getvalue()), model=CFG["groq"]["stt"], language="id")
+                said = stt.text
+            if not said.strip():
                 return
             rule = f"\nAwali jawaban dengan satu tag [nama] dari: {', '.join(gestures())}. Tanpa emoji."
             msgs: list[Any] = [
                 {"role": "system", "content": system_prompt() + "\n" + movement() + rule},
-                {"role": "user", "content": stt.text}]
+                {"role": "user", "content": said}]
             tools: Any = [{"type": "function", "function": t} for t in memory.TOOLS]
             text = ""
             for step in range(4):  # putaran terakhir tanpa tool supaya pasti menjawab
@@ -42,10 +46,10 @@ async def run(ws):
                 await ws.send_json({"gesture": tag[1]})
             text = re.sub(r"\[[^\]]*\]", "", text).strip()
             if text:
-                shown, audio = await asyncio.gather(subtitle(text), speak(text))
-                await ws.send_json({"text": shown})
-                await ws.send_bytes(audio)
-                memory.remember(stt.text, text)
+                print(f"[waktu] LLM {time.time() - start:.1f}s")
+                await ws.send_json({"text": await subtitle(text)})
+                await send_speech(ws, text)
+                memory.remember(said, text)
         except Exception as e:
             await ws.send_json({"error": str(e)})
 
@@ -54,6 +58,10 @@ async def run(ws):
             moved(m.json()["anim"])
         if m.type == WSMsgType.TEXT and "translate" in m.json():
             CFG["translate"] = bool(m.json()["translate"])
+        if m.type == WSMsgType.TEXT and m.json().get("chat"):
+            if job:
+                job.cancel()
+            job = asyncio.create_task(answer(b"", m.json()["chat"]))
         barge = m.type == WSMsgType.TEXT and json.loads(m.data).get("barge")
         if job and (barge or m.type == WSMsgType.BINARY):
             job.cancel()

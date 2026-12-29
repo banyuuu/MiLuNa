@@ -1,5 +1,5 @@
 """Memori per karakter: data/<nama>/memory.json (riwayat) dan long-term-memory.md."""
-import json, shutil
+import json, re, shutil
 from .config import CFG, ROOT, characters, use
 
 def folder():
@@ -18,7 +18,13 @@ def history():
     f = folder() / "memory.json"
     return json.loads(f.read_text()) if f.exists() else []
 
+def dedupe(text):
+    """Buang kalimat yang diulang, supaya model tidak belajar mengulang."""
+    seen = dict.fromkeys(s.strip() for s in re.split(r"(?<=[.!?…])\s*", text) if s.strip())
+    return " ".join(seen)
+
 def remember(user, bot):
+    bot = dedupe(bot)
     if user or bot:
         h = history() + [{"user": user, "bot": bot}]
         turns = CFG["memory"]["max_turns"]
@@ -59,9 +65,9 @@ def run_tool(name, args):
     return {"ok": True, "isi": long_term()}
 
 def prompt():
-    past = "\n".join(f"User: {t['user']}\nKamu: {t['bot']}" for t in history())
+    past = "\n".join(f"User: {t['user']}\nKamu: {dedupe(t['bot'])}" for t in history())
     out = ("\nKamu bisa menyimpan dan mengubah ingatan jangka panjang lewat tool. Jangan bilang sudah diingat tanpa memanggil tool. "
-           "Jangan simpan password atau API key.\nIngatan jangka panjangmu:\n" + (long_term().strip() or "(masih kosong)"))
+           "Setelah memakai tool, jangan ulangi kalimat yang sudah kamu ucapkan. Jangan simpan password atau API key.\nIngatan jangka panjangmu:\n" + (long_term().strip() or "(masih kosong)"))
     return out + ("\nObrolan sebelumnya:\n" + past if past else "")
 
 def setup():

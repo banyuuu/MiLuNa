@@ -29,6 +29,7 @@ const animToggle = $('anim');
 // Titik 3D di pinggang Mika (diambil dari tulang pinggul saat model dimuat).
 const TEXT_POINT = new THREE.Vector3(0, 0.95, 0.15);
 const modeEl = $('mode');
+let chat = false, room = null;
 const translateEl = $('translate');
 translateEl.checked = localStorage.getItem('translate') !== 'off';
 const sendTranslate = () => socket?.readyState === 1 && socket.send(JSON.stringify({ translate: translateEl.checked }));
@@ -121,10 +122,12 @@ async function switchTo(id) {
     if (vrm) { mixer.stopAllAction(); scene.remove(vrm.scene); VRMUtils.deepDispose(vrm.scene); vrm = null; }
     current = null; lastGesture = -99; for (const k in clips) delete clips[k];
     const [a, b] = info.colors, root = document.documentElement.style;
-    root.setProperty('--mika-color', b); root.setProperty('--ink', a);
+    root.setProperty('--mika-color', b); root.setProperty('--mika-outline', `color-mix(in srgb, ${a} 70%, black)`); root.setProperty('--a', a); root.setProperty('--b', b); root.setProperty('--ink', a);
     root.setProperty('--sea', `color-mix(in srgb, ${b} 22%, white)`); root.setProperty('--sea-line', b);
-    document.body.style.background = info.background; grid.visible = info.grid;
-    $('call').textContent = `☎ Call ${info.name}`; $('who-now').innerHTML = label(info);
+    document.body.style.background = info.room ? '#fff' : info.background;
+    if (room) { scene.remove(room); VRMUtils.deepDispose(room); room = null; }
+    if (info.room) loader.loadAsync(`bg/${info.id}`).then(g => { room = g.scene; scene.add(room); }).catch(console.error); grid.visible = info.grid;
+    $('call').setAttribute('aria-label', `Call ${info.name}`); $('who-now').innerHTML = label(info);
     $('who-list').replaceChildren(...cast.filter(c => c.id !== info.id).map(c => {
       const el = document.createElement('button'); el.innerHTML = label(c);
       el.onclick = () => { if (busy) return; $('who-list').hidden = true; switchTo(c.id); };
@@ -229,22 +232,23 @@ $('call').onclick = async () => {
       v = await vad.MicVAD.new({
         baseAssetPath: 'https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/',
         onnxWASMBasePath: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/',
-        onSpeechRealStart: () => { if (modeEl.value === 'ptt') return; flush(); send(JSON.stringify({ barge: true })); },
+        onSpeechRealStart: () => { if (chat || modeEl.value === 'ptt') return; flush(); send(JSON.stringify({ barge: true })); },
         onSpeechEnd: a => {
-          if (info.llm !== 'groq' || modeEl.value === 'ptt') return;
+          if (info.llm !== 'groq' || chat || modeEl.value === 'ptt') return;
           if (!a || a.length === 0) return;
           const pcm = new Int16Array(a.length);
           for (let i = 0; i < a.length; i++) pcm[i] = Math.max(-1, Math.min(1, a[i])) * 32767;
           send(pcm);
         },
       });
-    } catch (e) { console.warn('VAD gagal:', e); if (info.llm === 'groq' && modeEl.value !== 'ptt') throw e; }
+    } catch (e) { console.warn('VAD gagal:', e); if (info.llm !== 'gemini' && modeEl.value !== 'ptt') throw e; }
     // Mic sendiri: dipakai Gemini (dua mode) dan Groq (push to talk)
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     await inCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([worklet], { type: 'text/javascript' })));
     const mic = new AudioWorkletNode(inCtx, 'mic');
     let holding = false, tail = 0, chunks = [];
     mic.port.onmessage = ({ data }) => {
+      if (chat) return;
       const gemini = info.llm === 'gemini';
       if (modeEl.value !== 'ptt') { if (gemini) send(data); }
       else if (holding) { if (gemini) send(data); else chunks.push(...data); }
@@ -256,11 +260,11 @@ $('call').onclick = async () => {
     const release = () => {
       if (!holding) return;
       holding = false; tail = 15; sub.textContent = 'Tahan Enter untuk ngomong.';
-      if (info.llm === 'groq' && chunks.length) send(new Int16Array(chunks));
+      if (info.llm !== 'gemini' && chunks.length) send(new Int16Array(chunks));
       chunks = [];
     };
     addEventListener('keydown', e => {
-      if (e.key !== 'Enter' || modeEl.value !== 'ptt' || ws?.readyState !== 1) return;
+      if (e.key !== 'Enter' || chat || modeEl.value !== 'ptt' || ws?.readyState !== 1) return;
       e.preventDefault(); // biar Enter tidak menekan tombol yang sedang fokus
       if (e.repeat || holding) return;
       holding = true; chunks = []; flush(); send(JSON.stringify({ barge: true })); sub.textContent = 'Mendengarkan...';
@@ -271,18 +275,13 @@ $('call').onclick = async () => {
     report = n => send(JSON.stringify({ anim: n }));
     socket = ws;
     v?.start();
-    ws.onopen = () => { sendTranslate(); sub.textContent = modeEl.value === 'ptt' ? 'Tahan Enter untuk ngomong.' : 'Ngomong aja.'; btn.hidden = true; $('hangup').hidden = false; $('connection').className = 'connection online'; $('connection').lastChild.textContent = 'Online'; play('sapa'); };
+    ws.onopen = () => { sendTranslate(); sub.textContent = chat ? '' : modeEl.value === 'ptt' ? 'Tahan Enter untuk ngomong.' : 'Ngomong aja.'; btn.hidden = true; $('hangup').hidden = false; $('connection').className = 'connection online'; $('connection').lastChild.textContent = 'Online'; play('sapa'); };
     hang = () => { ws.onmessage = null; ws.close(); };
     ws.onclose = () => { v?.destroy(); keys.abort(); stream.getTracks().forEach(x => x.stop()); clearTimeout(timer); btn.disabled = false; btn.hidden = false; $('hangup').hidden = true; flush(); clearWords(); inCtx.close(); outCtx.close(); $('connection').className = 'connection'; $('connection').lastChild.textContent = 'Offline'; };
     const enqueue = async (data, mine) => {
       if (!data || data.byteLength === 0) return;
-      let buf;
-      if (info.format === 'mp3') buf = await outCtx.decodeAudioData(data);
-      else {
-        const pcm = Float32Array.from(new Int16Array(data, 0, data.byteLength >> 1), x => x / 32768);
-        if (!pcm.length) return;
-        buf = outCtx.createBuffer(1, pcm.length, 24000); buf.copyToChannel(pcm, 0);
-      }
+      const pcm = Float32Array.from(new Int16Array(data, 0, data.byteLength >> 1), x => x / 32768);
+      const buf = outCtx.createBuffer(1, pcm.length, 24000); buf.copyToChannel(pcm, 0);
       if (mine !== turn) return;
       const src = outCtx.createBufferSource(); src.buffer = buf; src.connect(analyser);
       next = Math.max(next, outCtx.currentTime); src.start(next); next += buf.duration;
@@ -305,3 +304,41 @@ $('call').onclick = async () => {
     };
   } catch (e) { console.error(e); sub.textContent = 'Gagal mulai: ' + e.message; btn.disabled = false; }
 };
+
+// ---- mode chat dan log ----
+$('chatmode').onclick = () => {
+  chat = !chat;
+  document.body.classList.toggle('chat', chat);
+  $('chatmode').textContent = chat ? 'Keluar dari mode chat' : 'Mode chat';
+  $('panel').hidden = true;
+  if (chat) { sub.textContent = ''; $('message').focus(); }
+  else sub.textContent = modeEl.value === 'ptt' ? 'Tahan Enter untuk ngomong.' : '';
+};
+$('composer').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('message').value.trim();
+  if (!text) return;
+  $('message').value = '';
+  const chip = Object.assign(document.createElement('div'), { className: 'chip', textContent: text });
+  document.body.append(chip);
+  chip.animate([{ transform: 'translate(-50%, 0)' }, { transform: 'translate(40vw, -85vh) scale(0.05)' }], { duration: 650, easing: 'cubic-bezier(.6,-0.3,.7,1)' }).onfinish = () => chip.remove();
+  if (socket?.readyState !== 1) $('call').click();
+  for (let i = 0; i < 100 && socket?.readyState !== 1; i++) await new Promise(r => setTimeout(r, 100));
+  if (socket?.readyState === 1) socket.send(JSON.stringify({ chat: text }));
+  else sub.textContent = 'Belum tersambung.';
+};
+$('showlog').onclick = async () => {
+  $('panel').hidden = true;
+  if (!$('logpanel').hidden) { $('logpanel').hidden = true; return; }
+  const turns = await (await fetch(`api/log?char=${info.id}`)).json();
+  $('logpanel').replaceChildren(...turns.flatMap(t => [['me', t.user], ['her', t.bot]]).filter(x => x[1])
+    .map(([who, text]) => Object.assign(document.createElement('p'), { className: who, textContent: text })));
+  const close = Object.assign(document.createElement('button'), { type: 'button', className: 'close', textContent: '✕ Tutup log' });
+  close.onclick = () => { $('logpanel').hidden = true; };
+  $('logpanel').prepend(close);
+  $('logpanel').hidden = false;
+  $('logpanel').scrollTop = 1e9;
+};
+// menu dan Esc ikut menutup log
+$('toggle').addEventListener('click', () => { $('logpanel').hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape') { $('logpanel').hidden = true; $('panel').hidden = true; } });

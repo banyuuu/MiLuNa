@@ -4,16 +4,23 @@ from google import genai
 from google.genai import types
 from .config import CFG, key, system_prompt, gestures, moved, movement
 from . import memory
-from .tts import speak
+from .tts import send_speech
 from .subtitle import subtitle, needs_translation
+
+KATA = {"clapping": ("hebat", "selamat", "keren"), "blush": ("malu", "sayang", "makasih"), "angry": ("kesal", "sebel", "dasar"),
+        "thinking": ("hmm", "mungkin"), "suprise": ("hah", "eh?", "serius?"), "pride": ("tentu saja", "jelas dong")}
+
+def pick_gesture(text, available):
+    low = text.lower()
+    return next((n for n, words in KATA.items() if n in available and any(w in low for w in words)), None)
 
 async def run(ws):
     fish = CFG["tts"] == "fish"
     tool = {"function_declarations": [{"name": "gesture", "description": "Gerakkan avatar sesuai emosi. Panggil sesekali.",
         "parameters": {"type": "OBJECT", "properties": {"name": {"type": "STRING", "enum": gestures()}}, "required": ["name"]}}]}
     tool["function_declarations"].append({"name": "cek_gerakan", "description": "Panggil kalau user menyinggung gerakan tubuhmu."})
-    if not gestures():  # belum punya animasi: enum kosong ditolak Gemini
-        tool["function_declarations"].pop(0)
+    # gestur tidak lewat tool: balasan tool bikin model mengulang kalimatnya
+    tool["function_declarations"].pop(0)
     tool["function_declarations"].extend(memory.TOOLS)
     cfg = types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO], system_instruction=system_prompt(), tools=[tool],
@@ -25,6 +32,7 @@ async def run(ws):
                           http_options={"api_version": "v1beta"})  # Live API tidak ada di v1
     async with client.aio.live.connect(model=CFG["gemini"]["model"], config=cfg) as s:
         said = asyncio.Queue()
+        typed: list[str] = []
 
         async def mic():
             async for m in ws:
@@ -32,6 +40,9 @@ async def run(ws):
                     d = m.json()
                     if "translate" in d:
                         CFG["translate"] = bool(d["translate"])
+                    if d.get("chat"):
+                        typed.append(d["chat"])
+                        await s.send_realtime_input(text=d["chat"])
                     if d.get("anim"):
                         moved(d["anim"])
                 if m.type == WSMsgType.BINARY:
@@ -39,7 +50,7 @@ async def run(ws):
 
         async def voice():  # cuma dipakai kalau tts: fish
             while True:
-                await ws.send_bytes(await speak(await said.get()))
+                await send_speech(ws, await said.get())
 
         jobs: set[asyncio.Task[None]] = set()
 
@@ -86,7 +97,11 @@ async def run(ws):
                             job = asyncio.create_task(translated(bot))  # jangan menahan audio
                             jobs.add(job)
                             job.add_done_callback(jobs.discard)
-                        memory.remember(user, bot)
+                        name = pick_gesture(bot, gestures())
+                        if name and not c.interrupted:
+                            await ws.send_json({"gesture": name})
+                        memory.remember(user or " ".join(typed), bot)
+                        typed.clear()
                         user = bot = ""
 
         tasks = [asyncio.create_task(f()) for f in (mic, reply, voice)]
